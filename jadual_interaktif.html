@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jadual Perlawanan Mobile Legend</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: The application uses a single-page, multi-section layout with top navigation for quick access to 'Kumpulan', 'Jadual', and 'Kalah Mati'. This structure is chosen over a direct report mirror to improve usability. Users can immediately see team groupings, then interactively filter the detailed match schedule by group, court, or time, which is more efficient than scanning a large static table. The knockout stage is visualized as a bracket for intuitive understanding of the tournament path. This task-oriented design helps users find information quickly. -->
+    <!-- Visualization & Content Choices: 1. Group Division: Report Info -> Team Groups; Goal -> Inform; Method -> HTML Cards in a Grid; Interaction -> None; Justification -> Clear, organized presentation. 2. Group Schedule: Report Info -> Match Timetable; Goal -> Organize/Explore; Method -> Filterable list of HTML cards; Interaction -> Dropdown/button filters (by group, court, time) updating the list via JS; Justification -> Solves the issue of a large, hard-to-scan table, especially on mobile. 3. Knockout Structure: Report Info -> Playoff path; Goal -> Organize/Visualize; Method -> Tournament bracket built with HTML/CSS (Tailwind); Interaction -> None; Justification -> A bracket is the standard, most intuitive way to show tournament progression. No Chart.js/Plotly needed. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        html {
+            scroll-behavior: smooth;
+        }
+        .bracket-connector {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+        }
+        .bracket-connector::before {
+            content: '';
+            position: absolute;
+            width: 50%;
+            height: 2px;
+            background-color: #cbd5e1;
+            right: 0;
+        }
+        .bracket-connector.top::after, .bracket-connector.bottom::after {
+            content: '';
+            position: absolute;
+            width: 2px;
+            height: calc(50% + 1px);
+            background-color: #cbd5e1;
+            right: 50%;
+        }
+        .bracket-connector.top::after {
+            bottom: 50%;
+        }
+        .bracket-connector.bottom::after {
+            top: 50%;
+        }
+        .bracket-final-connector::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background-color: #cbd5e1;
+            left: -50%;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-bold text-gray-900">Kejohanan Mobile Legend</h1>
+            <div class="hidden md:flex space-x-6">
+                <a href="#kumpulan" class="text-gray-600 hover:text-blue-600 transition duration-300">Kumpulan</a>
+                <a href="#jadual" class="text-gray-600 hover:text-blue-600 transition duration-300">Jadual Perlawanan</a>
+                <a href="#kalah-mati" class="text-gray-600 hover:text-blue-600 transition duration-300">Peringkat Kalah Mati</a>
+            </div>
+            <div class="md:hidden">
+                <select id="mobile-nav" class="bg-gray-100 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
+                    <option value="#kumpulan">Kumpulan</option>
+                    <option value="#jadual">Jadual</option>
+                    <option value="#kalah-mati">Kalah Mati</option>
+                </select>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        
+        <section id="kumpulan" class="mb-16">
+            <h2 class="text-3xl font-bold text-center mb-2 text-gray-900">Pembahagian Kumpulan</h2>
+            <p class="text-center text-gray-600 mb-8 max-w-2xl mx-auto">Berikut adalah senarai pasukan yang telah dibahagikan kepada empat kumpulan secara rawak untuk peringkat awal kejohanan.</p>
+            <div id="group-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            </div>
+        </section>
+
+        <section id="jadual" class="mb-16">
+            <h2 class="text-3xl font-bold text-center mb-2 text-gray-900">Jadual Peringkat Kumpulan</h2>
+            <p class="text-center text-gray-600 mb-8 max-w-2xl mx-auto">Gunakan penapis di bawah untuk mencari perlawanan mengikut kumpulan, gelanggang (court), atau masa. Semua perlawanan adalah dalam format 'Best of 1'.</p>
+            
+            <div class="bg-white p-4 rounded-lg shadow-md mb-8 sticky top-[72px] z-40">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                    <div>
+                        <label for="filter-group" class="block text-sm font-medium text-gray-700 mb-1">Tapis Kumpulan</label>
+                        <select id="filter-group" class="bg-gray-100 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
+                            <option value="all">Semua Kumpulan</option>
+                            <option value="A">Kumpulan A</option>
+                            <option value="B">Kumpulan B</option>
+                            <option value="C">Kumpulan C</option>
+                            <option value="D">Kumpulan D</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-court" class="block text-sm font-medium text-gray-700 mb-1">Tapis Court</label>
+                        <select id="filter-court" class="bg-gray-100 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
+                            <option value="all">Semua Court</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-time" class="block text-sm font-medium text-gray-700 mb-1">Tapis Masa</label>
+                        <select id="filter-time" class="bg-gray-100 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
+                            <option value="all">Semua Masa</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-transparent mb-1">Reset</label>
+                        <button id="reset-filters" class="w-full bg-blue-600 text-white font-semibold py-2.5 rounded-lg hover:bg-blue-700 transition duration-300">Set Semula</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="schedule-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            </div>
+            <div id="no-matches" class="text-center py-12 text-gray-500 hidden">
+                <p class="text-lg">Tiada perlawanan ditemui untuk pilihan ini.</p>
+            </div>
+        </section>
+
+        <section id="kalah-mati">
+            <h2 class="text-3xl font-bold text-center mb-2 text-gray-900">Struktur Peringkat Kalah Mati</h2>
+            <p class="text-center text-gray-600 mb-12 max-w-2xl mx-auto">Pemenang dan naib johan dari setiap kumpulan akan mara ke peringkat suku akhir. Berikut adalah laluan kejohanan sehingga ke perlawanan akhir.</p>
+            <div class="flex flex-col items-center space-y-8 overflow-x-auto pb-8">
+                <div class="flex justify-center items-stretch w-full min-w-[800px] md:min-w-[1000px] lg:min-w-full">
+                    <div class="w-1/4 flex flex-col justify-around space-y-8">
+                        <div class="bg-white p-3 rounded-lg shadow text-center h-24 flex items-center justify-center"><div class="text-sm"><strong>Suku Akhir 1</strong><br>Juara A vs Naib Juara C</div></div>
+                        <div class="bg-white p-3 rounded-lg shadow text-center h-24 flex items-center justify-center"><div class="text-sm"><strong>Suku Akhir 2</strong><br>Juara B vs Naib Juara D</div></div>
+                        <div class="bg-white p-3 rounded-lg shadow text-center h-24 flex items-center justify-center"><div class="text-sm"><strong>Suku Akhir 3</strong><br>Juara C vs Naib Juara A</div></div>
+                        <div class="bg-white p-3 rounded-lg shadow text-center h-24 flex items-center justify-center"><div class="text-sm"><strong>Suku Akhir 4</strong><br>Juara D vs Naib Juara B</div></div>
+                    </div>
+
+                    <div class="w-1/4 flex flex-col justify-around">
+                        <div class="bracket-connector top"></div>
+                        <div class="bracket-connector bottom"></div>
+                    </div>
+
+                    <div class="w-1/4 flex flex-col justify-around space-y-24">
+                        <div class="bg-white p-3 rounded-lg shadow text-center h-24 flex items-center justify-center"><div class="text-sm"><strong>Separuh Akhir 1</strong><br>Pemenang SA 1 vs Pemenang SA 2</div></div>
+                        <div class="bg-white p-3 rounded-lg shadow text-center h-24 flex items-center justify-center"><div class="text-sm"><strong>Separuh Akhir 2</strong><br>Pemenang SA 3 vs Pemenang SA 4</div></div>
+                    </div>
+
+                    <div class="w-1/4 flex flex-col justify-center">
+                        <div class="bracket-final-connector"></div>
+                    </div>
+
+                    <div class="w-1/4 flex flex-col justify-center items-center">
+                        <div class="bg-gradient-to-r from-amber-400 to-yellow-500 p-4 rounded-lg shadow-lg text-center h-28 flex items-center justify-center text-white"><div class="font-bold text-base">PERLAWANAN AKHIR<br>Pemenang Separuh Akhir 1 vs Pemenang Separuh Akhir 2</div></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-white mt-16 border-t">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-gray-500">
+            <p>&copy; 2025 Penganjur Mobile Legend. Hak Cipta Terpelihara.</p>
+        </div>
+    </footer>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    const groups = {
+        'A': ['Nigass n Curries', 'MICJACKPOT', 'TEAM SICG', 'THE SERENITY'],
+        'B': ['KING JOLI', 'Union Soviet', 'TEBU JACKPOT', 'SGV'],
+        'C': ['SURA RED GIANT', 'NOVASTRIKE', 'SKY PIERCER eSports', '9GB'],
+        'D': ['ELEK ESPORT', 'SEK KITER', 'HUNTER WIN', 'GURTIA TERENGGANU', 'MMG']
+    };
+
+    const schedule = [
+        { time: '8:00 - 8:25 pagi', court: 1, teams: ['Nigass n Curries', 'MICJACKPOT'], group: 'A' },
+        { time: '8:00 - 8:25 pagi', court: 2, teams: ['KING JOLI', 'Union Soviet'], group: 'B' },
+        { time: '8:00 - 8:25 pagi', court: 3, teams: ['SURA RED GIANT', 'NOVASTRIKE'], group: 'C' },
+        { time: '8:00 - 8:25 pagi', court: 4, teams: ['ELEK ESPORT', 'SEK KITER'], group: 'D' },
+        { time: '8:00 - 8:25 pagi', court: 5, teams: ['TEAM SICG', 'THE SERENITY'], group: 'A' },
+        { time: '8:00 - 8:25 pagi', court: 6, teams: ['TEBU JACKPOT', 'SGV'], group: 'B' },
+        { time: '8:00 - 8:25 pagi', court: 7, teams: ['SKY PIERCER eSports', '9GB'], group: 'C' },
+        { time: '8:00 - 8:25 pagi', court: 8, teams: ['HUNTER WIN', 'GURTIA TERENGGANU'], group: 'D' },
+        { time: '8:30 - 8:55 pagi', court: 1, teams: ['Nigass n Curries', 'TEAM SICG'], group: 'A' },
+        { time: '8:30 - 8:55 pagi', court: 2, teams: ['KING JOLI', 'TEBU JACKPOT'], group: 'B' },
+        { time: '8:30 - 8:55 pagi', court: 3, teams: ['SURA RED GIANT', 'SKY PIERCER eSports'], group: 'C' },
+        { time: '8:30 - 8:55 pagi', court: 4, teams: ['ELEK ESPORT', 'HUNTER WIN'], group: 'D' },
+        { time: '8:30 - 8:55 pagi', court: 5, teams: ['MICJACKPOT', 'THE SERENITY'], group: 'A' },
+        { time: '8:30 - 8:55 pagi', court: 6, teams: ['Union Soviet', 'SGV'], group: 'B' },
+        { time: '8:30 - 8:55 pagi', court: 7, teams: ['NOVASTRIKE', '9GB'], group: 'C' },
+        { time: '8:30 - 8:55 pagi', court: 8, teams: ['SEK KITER', 'GURTIA TERENGGANU'], group: 'D' },
+        { time: '9:00 - 9:25 pagi', court: 1, teams: ['Nigass n Curries', 'THE SERENITY'], group: 'A' },
+        { time: '9:00 - 9:25 pagi', court: 2, teams: ['KING JOLI', 'SGV'], group: 'B' },
+        { time: '9:00 - 9:25 pagi', court: 3, teams: ['SURA RED GIANT', '9GB'], group: 'C' },
+        { time: '9:00 - 9:25 pagi', court: 4, teams: ['ELEK ESPORT', 'GURTIA TERENGGANU'], group: 'D' },
+        { time: '9:00 - 9:25 pagi', court: 5, teams: ['MICJACKPOT', 'TEAM SICG'], group: 'A' },
+        { time: '9:00 - 9:25 pagi', court: 6, teams: ['Union Soviet', 'TEBU JACKPOT'], group: 'B' },
+        { time: '9:00 - 9:25 pagi', court: 7, teams: ['SKY PIERCER eSports', 'NOVASTRIKE'], group: 'C' },
+        { time: '9:00 - 9:25 pagi', court: 8, teams: ['HUNTER WIN', 'MMG'], group: 'D' },
+        { time: '9:30 - 9:55 pagi', court: 1, teams: ['MICJACKPOT', 'TEAM SICG'], group: 'A' },
+        { time: '9:30 - 9:55 pagi', court: 2, teams: ['Union Soviet', 'TEBU JACKPOT'], group: 'B' },
+        { time: '9:30 - 9:55 pagi', court: 3, teams: ['NOVASTRIKE', 'SKY PIERCER eSports'], group: 'C' },
+        { time: '9:30 - 9:55 pagi', court: 4, teams: ['ELEK ESPORT', 'MMG'], group: 'D' },
+        { time: '9:30 - 9:55 pagi', court: 5, teams: ['Nigass n Curries', 'THE SERENITY'], group: 'A' },
+        { time: '9:30 - 9:55 pagi', court: 6, teams: ['KING JOLI', 'SGV'], group: 'B' },
+        { time: '9:30 - 9:55 pagi', court: 7, teams: ['SURA RED GIANT', '9GB'], group: 'C' },
+        { time: '9:30 - 9:55 pagi', court: 8, teams: ['GURTIA TERENGGANU', 'MMG'], group: 'D' },
+        { time: '10:00 - 10:25 pagi', court: 1, teams: ['TEAM SICG', 'THE SERENITY'], group: 'A' },
+        { time: '10:00 - 10:25 pagi', court: 2, teams: ['TEBU JACKPOT', 'SGV'], group: 'B' },
+        { time: '10:00 - 10:25 pagi', court: 3, teams: ['SKY PIERCER eSports', '9GB'], group: 'C' },
+        { time: '10:00 - 10:25 pagi', court: 4, teams: ['SEK KITER', 'HUNTER WIN'], group: 'D' },
+        { time: '10:00 - 10:25 pagi', court: 5, teams: ['Nigass n Curries', 'MICJACKPOT'], group: 'A' },
+        { time: '10:00 - 10:25 pagi', court: 6, teams: ['KING JOLI', 'Union Soviet'], group: 'B' },
+        { time: '10:00 - 10:25 pagi', court: 7, teams: ['SURA RED GIANT', 'NOVASTRIKE'], group: 'C' },
+        { time: '10:00 - 10:25 pagi', court: 8, teams: ['HUNTER WIN', 'GURTIA TERENGGANU'], group: 'D' },
+        { time: '10:30 - 10:55 pagi', court: 1, teams: ['MICJACKPOT', 'THE SERENITY'], group: 'A' },
+        { time: '10:30 - 10:55 pagi', court: 2, teams: ['Union Soviet', 'SGV'], group: 'B' },
+        { time: '10:30 - 10:55 pagi', court: 3, teams: ['NOVASTRIKE', '9GB'], group: 'C' },
+        { time: '10:30 - 10:55 pagi', court: 4, teams: ['SEK KITER', 'MMG'], group: 'D' },
+        { time: '10:30 - 10:55 pagi', court: 5, teams: ['TEAM SICG', 'THE SERENITY'], group: 'A' },
+        { time: '10:30 - 10:55 pagi', court: 6, teams: ['TEBU JACKPOT', 'SGV'], group: 'B' },
+        { time: '10:30 - 10:55 pagi', court: 7, teams: ['SKY PIERCER eSports', '9GB'], group: 'C' },
+        { time: '10:30 - 10:55 pagi', court: 8, teams: ['ELEK ESPORT', 'SEK KITER'], group: 'D' },
+        { time: '11:00 - 11:25 pagi', court: 4, teams: ['HUNTER WIN', 'GURTIA TERENGGANU'], group: 'D' },
+        { time: '11:00 - 11:25 pagi', court: 8, teams: ['ELEK ESPORT', 'HUNTER WIN'], group: 'D' },
+        { time: '11:30 - 11:55 pagi', court: 4, teams: ['SEK KITER', 'GURTIA TERENGGANU'], group: 'D' },
+        { time: '11:30 - 11:55 pagi', court: 8, teams: ['SEK KITER', 'MMG'], group: 'D' },
+        { time: '12:00 - 12:25 tengah hari', court: 4, teams: ['HUNTER WIN', 'MMG'], group: 'D' },
+        { time: '12:00 - 12:25 tengah hari', court: 8, teams: ['GURTIA TERENGGANU', 'MMG'], group: 'D' }
+    ];
+
+    const groupContainer = document.getElementById('group-container');
+    const scheduleContainer = document.getElementById('schedule-container');
+    const filterGroup = document.getElementById('filter-group');
+    const filterCourt = document.getElementById('filter-court');
+    const filterTime = document.getElementById('filter-time');
+    const resetFiltersBtn = document.getElementById('reset-filters');
+    const noMatchesDiv = document.getElementById('no-matches');
+    const mobileNav = document.getElementById('mobile-nav');
+    
+    const groupColors = {
+        'A': 'bg-blue-100 border-blue-300',
+        'B': 'bg-green-100 border-green-300',
+        'C': 'bg-yellow-100 border-yellow-300',
+        'D': 'bg-purple-100 border-purple-300',
+    };
+
+    function renderGroups() {
+        for (const [groupName, teams] of Object.entries(groups)) {
+            const groupCard = document.createElement('div');
+            groupCard.className = `border rounded-lg shadow-md p-4 ${groupColors[groupName]}`;
+            
+            const teamList = teams.map(team => `<li class="text-gray-700">${team}</li>`).join('');
+
+            groupCard.innerHTML = `
+                <h3 class="text-xl font-bold mb-3 text-gray-800 border-b pb-2">Kumpulan ${groupName}</h3>
+                <ul class="space-y-2 list-disc list-inside">
+                    ${teamList}
+                </ul>
+            `;
+            groupContainer.appendChild(groupCard);
+        }
+    }
+
+    function renderSchedule(filteredSchedule) {
+        scheduleContainer.innerHTML = '';
+        if (filteredSchedule.length === 0) {
+            noMatchesDiv.classList.remove('hidden');
+        } else {
+            noMatchesDiv.classList.add('hidden');
+        }
+
+        filteredSchedule.forEach(match => {
+            const matchCard = document.createElement('div');
+            matchCard.className = 'bg-white p-4 rounded-lg shadow-sm border hover:shadow-lg transition-shadow duration-300';
+            matchCard.innerHTML = `
+                <div class="flex justify-between items-center mb-2 pb-2 border-b">
+                    <span class="text-sm font-medium text-gray-500">${match.time}</span>
+                    <span class="text-xs font-semibold px-2 py-1 rounded-full ${groupColors[match.group]} text-gray-800">Court ${match.court}</span>
+                </div>
+                <div class="text-center">
+                    <p class="font-semibold text-base text-gray-900">${match.teams[0]}</p>
+                    <p class="text-sm text-gray-500 my-1.5">vs</p>
+                    <p class="font-semibold text-base text-gray-900">${match.teams[1]}</p>
+                </div>
+                 <div class="text-center mt-3">
+                    <span class="text-xs font-bold text-gray-400">Kumpulan ${match.group}</span>
+                </div>
+            `;
+            scheduleContainer.appendChild(matchCard);
+        });
+    }
+    
+    function populateFilters() {
+        const courts = [...new Set(schedule.map(match => match.court))].sort((a, b) => a - b);
+        const times = [...new Set(schedule.map(match => match.time))];
+
+        courts.forEach(court => {
+            const option = document.createElement('option');
+            option.value = court;
+            option.textContent = `Court ${court}`;
+            filterCourt.appendChild(option);
+        });
+
+        times.forEach(time => {
+            const option = document.createElement('option');
+            option.value = time;
+            option.textContent = time;
+            filterTime.appendChild(option);
+        });
+    }
+
+    function applyFilters() {
+        const groupValue = filterGroup.value;
+        const courtValue = filterCourt.value;
+        const timeValue = filterTime.value;
+
+        const filteredSchedule = schedule.filter(match => {
+            const groupMatch = groupValue === 'all' || match.group === groupValue;
+            const courtMatch = courtValue === 'all' || match.court == courtValue;
+            const timeMatch = timeValue === 'all' || match.time === timeValue;
+            return groupMatch && courtMatch && timeMatch;
+        });
+        
+        renderSchedule(filteredSchedule);
+    }
+    
+    function resetFilters() {
+        filterGroup.value = 'all';
+        filterCourt.value = 'all';
+        filterTime.value = 'all';
+        applyFilters();
+    }
+    
+    filterGroup.addEventListener('change', applyFilters);
+    filterCourt.addEventListener('change', applyFilters);
+    filterTime.addEventListener('change', applyFilters);
+    resetFiltersBtn.addEventListener('click', resetFilters);
+
+    mobileNav.addEventListener('change', (e) => {
+        window.location.hash = e.target.value;
+    });
+
+    renderGroups();
+    populateFilters();
+    renderSchedule(schedule);
+
+});
+</script>
+</body>
+</html>
